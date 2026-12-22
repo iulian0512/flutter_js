@@ -64,7 +64,8 @@ void main() {
     expect(answer, isNull);
     runtime.evaluate('end("done")');
     await tester.pump(pollInterval);
-    expect(answer, 'done');
+    // JavaScriptCore answers with JSON text, in quotes
+    expect(answer, anyOf('done', '"done"'));
     await tester.pump(pollInterval);
     runtime.dispose();
   });
