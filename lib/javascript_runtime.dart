@@ -76,6 +76,9 @@ abstract class JavascriptRuntime {
 
   Map<String, dynamic> dartContext = {};
 
+  /// Set by [dispose]: the engine is freed, nothing may be evaluated in it.
+  bool disposed = false;
+
   void dispose();
 
   static Map<String, Map<String, Function(dynamic arg)>>

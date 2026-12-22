@@ -215,6 +215,7 @@ class QuickJsRuntime2 extends JavascriptRuntime {
 
   @override
   void dispose() {
+    disposed = true;
     try {
       port.close(); // stop dispatch loop
       close(); // close engine

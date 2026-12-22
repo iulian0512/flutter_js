@@ -107,6 +107,8 @@ extension HandlePromises on JavascriptRuntime {
       var completed = false;
       Function? fnEvaluatePromise;
       fnEvaluatePromise = () async {
+        // the promise of a disposed runtime never ends
+        if (disposed) return;
         this.executePendingJob();
         if (!completed) {
           await Future.delayed(
@@ -140,6 +142,11 @@ extension HandlePromises on JavascriptRuntime {
         callFunction(evalRegisterPromise, value.rawResult).stringResult;
     int idxPromise = int.parse(promiseQuerableIdx);
     Timer.periodic(Duration(milliseconds: 20), (timer) {
+      // the engine is freed, evaluating in it could crash
+      if (disposed) {
+        timer.cancel();
+        return;
+      }
       // call to _JS_ExecutePendingJob
       this.executePendingJob();
       //eval(REGISTER_PROMISE_FUNCTION);

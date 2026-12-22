@@ -101,6 +101,7 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
 
   @override
   void dispose() {
+    disposed = true;
     jSGlobalContextRelease(_globalContext);
     jSContextGroupRelease(_contextGroup);
   }
