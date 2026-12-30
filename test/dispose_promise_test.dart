@@ -70,6 +70,46 @@ void main() {
     runtime.dispose();
   });
 
+  // a wait of minutes, ended by its answer or by the dispose
+  for (final answered in [true, false])
+    testWidgets(
+        'a promise pending for long, ${answered ? 'answered' : 'disposed'}: no error',
+        (tester) async {
+      final runtime = getJavascriptRuntime(xhr: false);
+      String? answer;
+      runtime
+          .handlePromise(runtime.evaluate(
+              'var end; new Promise((resolve) => { end = resolve; })'))
+          .then((r) => answer = r.stringResult);
+      for (var i = 0; i < 20000; i++) await tester.pump(pollInterval);
+      if (answered)
+        runtime.evaluate('end("done")');
+      else
+        runtime.dispose();
+      await tester.pump(pollInterval);
+      await tester.pump(pollInterval);
+      expect(tester.takeException(), isNull);
+      expect(answer, answered ? anyOf('done', '"done"') : isNull);
+      if (answered) runtime.dispose();
+    });
+
+  testWidgets('a rejected promise: its polling ends', (tester) async {
+    final runtime = getJavascriptRuntime(xhr: false);
+    Object? error;
+    runtime
+        .handlePromise(runtime.evaluate(
+            'var fail; new Promise((_, reject) => { fail = reject; })'))
+        .then<void>((_) {}, onError: (Object e) {
+      error = e;
+    });
+    await tester.pump(pollInterval);
+    runtime.evaluate('fail("no")');
+    await tester.pump(pollInterval);
+    await tester.pump(pollInterval);
+    // not disposed: a timer still pending fails the test
+    expect(error, isNotNull);
+  });
+
   testWidgets('JavaScriptCore style promise: the disposed engine is not used',
       (tester) async {
     final runtime = _PendingPromiseRuntime();

@@ -104,33 +104,27 @@ extension HandlePromises on JavascriptRuntime {
   Future<JsEvalResult> _doHandlePromise(
       JsEvalResult value, Completer completer) async {
     if (value.stringResult.contains('Instance of \'Future')) {
-      var completed = false;
-      Function? fnEvaluatePromise;
-      fnEvaluatePromise = () async {
-        // the promise of a disposed runtime never ends
-        if (disposed) return;
-        this.executePendingJob();
-        if (!completed) {
-          await Future.delayed(
-              Duration(milliseconds: 20), () => fnEvaluatePromise!.call());
-        } else {
-          if (JavascriptRuntime.debugEnabled) {
-            print('Promise completed');
-          }
+      var ended = false;
+      // a loop: waits nested in each other overflow the stack when a long one
+      // ends
+      Future<void> runJobs() async {
+        while (!ended) {
+          await Future.delayed(Duration(milliseconds: 20));
+          // the promise of a disposed runtime never ends
+          if (disposed) return;
+          this.executePendingJob();
         }
-      };
-      Future.delayed(
-          Duration(milliseconds: 20), () => fnEvaluatePromise!.call());
+        if (JavascriptRuntime.debugEnabled) {
+          print('Promise completed');
+        }
+      }
 
-      // Future.delayed(Duration(seconds: 1), () {
-      //   this.executePendingJob();
-      // });
+      runJobs();
       return await (value.rawResult as Future<dynamic>).then((dynamic res) {
         final resEval = JsEvalResult("$res", value.rawResult);
         completer.complete(resEval);
-        completed = true;
         return resEval;
-      });
+      }).whenComplete(() => ended = true);
     }
     if (value.stringResult != '[object Promise]') return Future.value(value);
 
